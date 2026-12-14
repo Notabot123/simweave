@@ -127,12 +127,12 @@ def test_torque_free_asymmetric_body_conserves_momentum_and_energy():
     inertia = (0.3, 0.5, 0.9)
     body = NoForces(inertia, omega=(2.0, 0.3, 1.5), euler=(0.4, -0.3, 0.8))
     res = simulate(body, (0.0, 20.0), dt=0.002)
-    I = np.diag(inertia)
+    tensor = np.diag(inertia)
 
     def invariants(row):
         w = row[10:13]
         R = quat_to_rotation(row[6:10])
-        return R @ (I @ w), 0.5 * w @ (I @ w)
+        return R @ (tensor @ w), 0.5 * w @ (tensor @ w)
 
     L0, E0 = invariants(res.state[0])
     for row in res.state[::500]:
