@@ -28,8 +28,9 @@
   agree with 0.10.1 to about 1e-10. Code that indexes `state` directly, or reads the
   `roll pitch yaw` state labels, needs the new indices.
 - A quadrotor can now roll and pitch through 90 degrees without the Euler singularity.
-- Simulating the quadrotor takes about 1.8 times as long as in 0.10.1 (the 42 s demo 27
-  mission takes about 2.0 s instead of 1.15 s) because the force sum is generic.
+- Simulating the quadrotor takes about 1.5 times as long as in 0.10.1 (the 42 s demo 27
+  mission takes about 1.8 s instead of 1.15 s) because the force sum is generic. For
+  sweeps, `fly(..., dt=control_dt)` takes about 1.4 s with essentially the same errors.
 
 ## 0.10.1 - 2026-10-25
 

@@ -30,6 +30,17 @@ from simweave.flight.params import QuadrotorParams
 from simweave.flight.trajectory import RefPoint
 
 
+def _cross(a, b) -> np.ndarray:
+    """3-vector cross product; ``np.cross`` is ~10x slower on single vectors."""
+    return np.array(
+        (
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        )
+    )
+
+
 @dataclass
 class ControllerGains:
     """Gains and limits for :class:`CascadedController`.
@@ -154,9 +165,9 @@ class CascadedController:
 
         # --- desired attitude from thrust direction and heading ------
         x_c = np.array([math.cos(ref.yaw), math.sin(ref.yaw), 0.0])
-        y_d = np.cross(z_d, x_c)
+        y_d = _cross(z_d, x_c)
         y_d /= np.linalg.norm(y_d)
-        x_d = np.cross(y_d, z_d)
+        x_d = _cross(y_d, z_d)
         R_d = np.column_stack([x_d, y_d, z_d])
         R = quat_to_rotation(state[6:10])
 
@@ -176,6 +187,6 @@ class CascadedController:
             pid.setpoint = float(omega_cmd[i])
             alpha[i] = pid(float(omega[i]), dt)
         inertia_omega = self._inertia * omega
-        torque = self._inertia * alpha + np.cross(omega, inertia_omega)
+        torque = self._inertia * alpha + _cross(omega, inertia_omega)
 
         return self.mixer.allocate(collective, torque)
