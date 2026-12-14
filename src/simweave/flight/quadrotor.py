@@ -24,6 +24,7 @@ import math
 
 import numpy as np
 
+from simweave.continuous.analysis import TrimResult, trim
 from simweave.flight.forces import LinearDrag, RotorForces
 from simweave.flight.frames import euler_to_quaternion
 from simweave.flight.params import QuadrotorParams
@@ -140,6 +141,25 @@ class Quadrotor(RigidBody6DOF):
 
     def state_labels(self) -> tuple[str, ...]:
         return _LABELS
+
+    def trim_hover(self, position=(0.0, 0.0, 0.0), yaw: float = 0.0) -> TrimResult:
+        """Hover operating point found with :func:`~simweave.continuous.trim`.
+
+        Starts from half the hover thrust and solves for the rotor thrusts
+        (states and commands) that give zero acceleration and zero moment at
+        the current mass, inertia and rotor effectiveness. With a degraded
+        rotor the result shows how the others compensate; ``result.x`` and
+        ``result.u`` feed :func:`~simweave.continuous.linearize`.
+        """
+        x0 = self.hover_state(position, yaw)
+        x0[N_BASE:] *= 0.5
+        u0 = x0[N_BASE:].copy()
+        n_min = x0.size - 1
+        return trim(
+            self, x0, u0,
+            free_x=np.arange(n_min - 4, n_min),  # the four rotor thrusts
+            free_u=np.arange(4),
+        )
 
     @property
     def hover_thrust(self) -> float:

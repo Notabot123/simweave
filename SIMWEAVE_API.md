@@ -151,6 +151,18 @@ arguments. A system may define `post_step(state) -> state`, applied after every
 step (ground contact, renormalisation). `PIDController` supports
 `output_limits`, `anti_windup`, `derivative_on_measurement` and `derivative_tau`.
 
+### Linearisation and trim
+
+- `linearize(system, x0=None, u0=None, t=0.0, eps=1e-6) -> Linearization`: central
+  differences of `derivatives`. `.A`, `.B`, `.x0`, `.u0`, `.labels`, `.eigenvalues`,
+  `.is_stable(strict=True)`, `.modes()` (list of `Mode`: `natural_frequency`, `damping`,
+  `damped_frequency`, `frequency_hz`, `time_constant`; conjugate pairs once).
+- `trim(system, x_guess, u_guess, *, residual=, free_x=, free_u=, constraints=, tol=1e-9)
+  -> TrimResult` (`x`, `u`, `residual_norm`, `iterations`, `converged`); raises `TrimError`
+  on failure. Defaults: solve for the state with the input fixed. Indices are in minimal
+  coordinates (a quaternion attitude is three rotation-vector coordinates).
+- Both are importable from the top level and from `simweave.continuous` / `simweave.flight`.
+
 ---
 
 ## Flight dynamics (`simweave.flight`)

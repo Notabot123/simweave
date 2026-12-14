@@ -78,6 +78,32 @@ result = simulate(plant, (0, 20), dt=0.01, controller=pid, control_dt=0.02)
 system may define `post_step(state) -> state`, applied after every
 integration step (for example to clamp a ground contact).
 
+## Linearisation and trim
+
+`linearize` returns the state-space matrices of any system about an operating
+point, and `trim` finds an operating point by driving chosen derivatives to zero.
+
+```python
+from simweave import MassSpringDamper, linearize, trim
+
+lin = linearize(MassSpringDamper(2.0, 3.0, 50.0), u0=0.0)
+lin.A, lin.B                 # dx = A dx + B du, central differences
+lin.is_stable()              # True: every eigenvalue has a negative real part
+for mode in lin.modes():     # conjugate pairs reported once
+    print(mode.natural_frequency, mode.damping, mode.time_constant)
+
+eq = trim(MassSpringDamper(2.0, 3.0, 50.0), x_guess=[0.0, 0.0], u_guess=10.0)
+eq.x                         # static deflection [0.2, 0.0]
+```
+
+`trim` is a damped Gauss-Newton solver (numpy only). Choose which derivatives
+must vanish with `residual=`, what it may change with `free_x=` / `free_u=`,
+and add extra equations with `constraints=f(x, u)`. It raises `TrimError` if it
+does not converge. Systems with a quaternion attitude (`simweave.flight`) work in
+minimal coordinates through optional `retract`, `local` and `tangent` methods, so a
+linearisation has no spurious zero eigenvalue for the quaternion norm. Controller
+hooks are bypassed: the open-loop plant is linearised.
+
 # Vehicle dynamics examples
 ## Quarter car
 A 2 DOF (Degrees of Freedom) model with 4 variables (position + velocity).
