@@ -1,6 +1,6 @@
 """Quadcopter mission: take off, fly a figure-8, land.
 
-A cascaded position / attitude controller flies a 16-state quadrotor model
+A cascaded position / attitude controller flies a 17-state quadrotor model
 along a reference mission. Prints tracking metrics per phase and, if plotly is
 installed, shows the 3D path.
 

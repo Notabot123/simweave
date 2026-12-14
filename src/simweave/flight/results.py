@@ -9,6 +9,7 @@ import numpy as np
 
 from simweave.continuous.solver import SimulationResult, simulate
 from simweave.flight.control import CascadedController, ControllerGains
+from simweave.flight.frames import quaternions_to_euler
 from simweave.flight.quadrotor import Quadrotor
 from simweave.flight.trajectory import Mission, RefPoint
 
@@ -16,6 +17,12 @@ _COLUMNS = (
     "time", "x", "y", "z", "roll", "pitch", "yaw",
     "vx", "vy", "vz", "p", "q", "r", "f1", "f2", "f3", "f4",
 )
+
+# State columns (see simweave.flight.rigid_body) behind each non-Euler column.
+_STATE_COLUMN = {
+    "x": 0, "y": 1, "z": 2, "vx": 3, "vy": 4, "vz": 5,
+    "p": 10, "q": 11, "r": 12, "f1": 13, "f2": 14, "f3": 15, "f4": 16,
+}
 
 
 @dataclass
@@ -46,16 +53,21 @@ class FlightResult:
     @property
     def euler(self) -> np.ndarray:
         """``(roll, pitch, yaw)`` in radians, one row per sample."""
-        return self.result.state[:, 6:9]
+        return quaternions_to_euler(self.result.state[:, 6:10])
+
+    @property
+    def quaternion(self) -> np.ndarray:
+        """Attitude quaternions ``[w, x, y, z]`` (body to world), one row per sample."""
+        return self.result.state[:, 6:10]
 
     @property
     def rates(self) -> np.ndarray:
-        return self.result.state[:, 9:12]
+        return self.result.state[:, 10:13]
 
     @property
     def thrusts(self) -> np.ndarray:
         """Actual rotor thrusts (N), one column per rotor."""
-        return self.result.state[:, 12:16]
+        return self.result.state[:, 13:17]
 
     @property
     def commands(self) -> np.ndarray:
@@ -71,9 +83,13 @@ class FlightResult:
         """Columns ``time, x, y, z, roll, pitch, yaw`` first (angles in
         radians, Z up), then velocity, body rates and rotor thrusts."""
         s = self.result.state
+        euler = self.euler
         data = {"time": self.time}
-        for i, name in enumerate(_COLUMNS[1:]):
-            data[name] = s[:, i]
+        for name in _COLUMNS[1:]:
+            if name in _STATE_COLUMN:
+                data[name] = s[:, _STATE_COLUMN[name]]
+            else:
+                data[name] = euler[:, ("roll", "pitch", "yaw").index(name)]
         return data
 
     def to_frame(self):
@@ -91,14 +107,15 @@ class FlightResult:
         left axis, yaw about the up axis. Angles are radians.
         """
         s = self.result.state
+        euler = self.euler
         return {
             "time": self.time,
             "x": s[:, 1],
             "y": s[:, 2],
             "z": s[:, 0],
-            "roll": s[:, 6],
-            "pitch": s[:, 7],
-            "yaw": s[:, 8],
+            "roll": euler[:, 0],
+            "pitch": euler[:, 1],
+            "yaw": euler[:, 2],
         }
 
     # --- metrics ----------------------------------------------------------
@@ -108,8 +125,8 @@ class FlightResult:
 
     def tilt(self) -> np.ndarray:
         """Angle (rad) between the body z axis and vertical at each sample."""
-        roll, pitch = self.euler[:, 0], self.euler[:, 1]
-        return np.arccos(np.clip(np.cos(roll) * np.cos(pitch), -1.0, 1.0))
+        qx, qy = self.quaternion[:, 1], self.quaternion[:, 2]
+        return np.arccos(np.clip(1.0 - 2.0 * (qx * qx + qy * qy), -1.0, 1.0))
 
     def power(self) -> np.ndarray:
         """Electrical rotor power (W) at each sample."""

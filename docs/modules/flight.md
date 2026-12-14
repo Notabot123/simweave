@@ -87,8 +87,10 @@ result = simulate(quad, (0, 5), dt=0.005, controller=Hover(), control_dt=0.01)
 print(result.state[-1, :3])   # still at (0, 0, 5)
 ```
 
-The quadrotor has 16 states (`x y z vx vy vz roll pitch yaw p q r f1 f2 f3 f4`,
-where `f1`..`f4` are the actual rotor thrusts, which follow the commanded
+The quadrotor has 17 states (`x y z vx vy vz qw qx qy qz p q r f1 f2 f3 f4`: the
+attitude is a quaternion, so there is no Euler singularity and flips integrate;
+`Quadrotor.euler(state)` and `FlightResult.euler` give roll, pitch and yaw), where
+`f1`..`f4` are the actual rotor thrusts, which follow the commanded
 thrusts with time constant `motor_tau`). Its input is the four commanded rotor
 thrusts. `Mixer.allocate(collective, torques)` converts a collective thrust and
 body torques into rotor thrusts within limits, giving attitude torques priority

@@ -24,7 +24,7 @@ from typing import Callable
 import numpy as np
 
 from simweave.continuous.control.pid import PIDController
-from simweave.flight.frames import rotation_matrix
+from simweave.flight.frames import quat_to_rotation
 from simweave.flight.mixer import Mixer
 from simweave.flight.params import QuadrotorParams
 from simweave.flight.trajectory import RefPoint
@@ -116,7 +116,7 @@ class CascadedController:
         ref = self.reference(t)
         pos = state[0:3]
         vel = state[3:6]
-        omega = state[9:12]
+        omega = state[10:13]
 
         # --- disarm on the ground ------------------------------------
         if ref.pos[2] <= self.disarm_height and pos[2] <= self.disarm_height + 0.03:
@@ -158,7 +158,7 @@ class CascadedController:
         y_d /= np.linalg.norm(y_d)
         x_d = np.cross(y_d, z_d)
         R_d = np.column_stack([x_d, y_d, z_d])
-        R = rotation_matrix(state[6], state[7], state[8])
+        R = quat_to_rotation(state[6:10])
 
         collective = max(float(force @ R[:, 2]), 0.0)
 

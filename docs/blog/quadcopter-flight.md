@@ -335,7 +335,7 @@ Honest limits, so you know when to trust it:
 
 - **Perfect sensing.** The controller sees the true state. There is no IMU noise, GPS error or state estimator, which matters a lot on real aircraft.
 - **Simple aerodynamics.** Drag acts on the air-relative velocity. There is no blade flapping, rotor inflow, ground effect or propeller wash.
-- **Euler angles.** The attitude kinematics are singular at 90 degrees of pitch, so the mission is tilt-limited and flips are out of scope.
+- **Tilt-limited mission.** The attitude is a quaternion (since 0.11), so the model itself has no singularity and flips integrate, but the controller and the figure-8 mission are tilt-limited and do not fly aerobatics.
 - **Idealised rotors.** A first-order thrust lag and a thrust limit, with no battery sag or motor electrical model. The energy estimate uses momentum theory with a fixed figure of merit.
 - **A friendly controller.** The cascade is well-behaved, but it is a reference design, not the firmware on your drone. If you need to validate a specific autopilot, use its own software-in-the-loop setup.
 

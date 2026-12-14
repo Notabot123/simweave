@@ -167,7 +167,9 @@ from simweave.flight import (
 ```
 
 - `Quadrotor(params=None, position=, yaw=, hover=False, wind=None, motor_eff=)`:
-  16-state `DynamicSystem` (`x y z vx vy vz roll pitch yaw p q r f1..f4`); input
+  17-state `DynamicSystem` on a quaternion `RigidBody6DOF` base
+  (`x y z vx vy vz qw qx qy qz p q r f1..f4`; `Quadrotor.euler(state)`, and
+  `FlightResult.euler` / `.quaternion`); input
   is four commanded rotor thrusts (N). `motor_eff_1..4`, `mass`, `drag_lin` are
   plain attributes, so `FaultInjector` and sweeps can perturb them.
 - `Mixer(params).allocate(collective, torques)`: rotor thrusts within limits,
