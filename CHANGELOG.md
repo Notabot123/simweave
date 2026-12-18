@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `simweave.flight.RigidBody6DOF`: a quaternion 6-DOF rigid body (state `x y z vx vy vz
+  qw qx qy qz p q r` plus any actuator states) with a full 3x3 inertia tensor, pluggable
+  `ForceModel` objects (body- or world-frame force plus a body moment), an `Environment`
+  (gravity, wind), per-step quaternion renormalisation in `post_step`, and
+  `retract` / `local` hooks for working in minimal attitude coordinates. See
+  `FLIGHT_DESIGN.md` (phase 2, sections 13-21).
+- `RotorForces` and `LinearDrag` force models, and quaternion helpers in
+  `simweave.flight.frames` (`quat_multiply`, `quat_conjugate`, `quat_normalize`,
+  `quat_to_rotation`, `rotation_to_quat`, `quat_rotate`, `quat_from_rotvec`,
+  `quat_to_rotvec`, `quaternions_to_euler`).
+- `FlightResult.quaternion`.
+
+### Changed
+
+- `Quadrotor` is now built on `RigidBody6DOF`. Its state has 17 elements: the three Euler
+  angles are replaced by the attitude quaternion `qw qx qy qz`, so the body rates,
+  rotor thrusts and the labels after them move up by one place. Euler angles are derived
+  (`Quadrotor.euler(state)`, `FlightResult.euler`). The `Quadrotor(...)` arguments,
+  `motor_eff_1..4`, `mass`, `hover_state`, `power`, `fly()` and the
+  `FlightResult.to_dict()` / `to_viewer()` columns are unchanged. Results are not
+  bit-identical because attitude is integrated differently; the demo 27 figure-8 metrics
+  agree with 0.10.1 to about 1e-10. Code that indexes `state` directly, or reads the
+  `roll pitch yaw` state labels, needs the new indices.
+- A quadrotor can now roll and pitch through 90 degrees without the Euler singularity.
+- Simulating the quadrotor takes about 1.5 times as long as in 0.10.1 (the 42 s demo 27
+  mission takes about 1.8 s instead of 1.15 s) because the force sum is generic. For
+  sweeps, `fly(..., dt=control_dt)` takes about 1.4 s with essentially the same errors.
+
 ## 0.10.1 - 2026-10-25
 
 ### Fixed

@@ -154,8 +154,8 @@ def make_quad(**params):
 
 def test_state_shape_labels_and_units():
     quad = make_quad()
-    assert quad.initial_state().shape == (16,)
-    assert len(quad.state_labels()) == 16
+    assert quad.initial_state().shape == (17,)
+    assert len(quad.state_labels()) == 17
     res = simulate(quad, (0.0, 0.1), dt=0.01, controller=Hold(np.full(4, quad.hover_thrust)))
     wrapped = quad.wrap_states(res)
     assert wrapped["z"].value[0] == pytest.approx(5.0)
@@ -167,14 +167,16 @@ def test_hover_holds_position():
         quad, (0.0, 5.0), dt=0.005, controller=Hold(np.full(4, quad.hover_thrust))
     )
     assert np.allclose(res.state[:, 2], 5.0, atol=1e-9)
-    assert np.allclose(res.state[:, 3:12], 0.0, atol=1e-9)
+    assert np.allclose(res.state[:, 3:6], 0.0, atol=1e-9)  # velocity
+    assert np.allclose(res.state[:, 10:13], 0.0, atol=1e-9)  # body rates
+    assert np.allclose(res.state[:, 6:10], [1, 0, 0, 0], atol=1e-9)  # level
 
 
 def test_free_fall_matches_analytic():
     quad = make_quad(drag_lin=0.0)
     x0 = quad.initial_state()
     x0[2] = 100.0
-    x0[12:16] = 0.0
+    x0[13:17] = 0.0
     res = simulate(quad, (0.0, 2.0), dt=0.01, x0=x0, controller=Hold(np.zeros(4)))
     g = quad.gravity
     assert res.state[-1, 2] == pytest.approx(100.0 - 0.5 * g * 4.0, abs=1e-9)
@@ -185,7 +187,7 @@ def test_terminal_velocity_under_linear_drag():
     quad = make_quad(drag_lin=0.1)
     x0 = quad.initial_state()
     x0[2] = 1e5
-    x0[12:16] = 0.0
+    x0[13:17] = 0.0
     res = simulate(quad, (0.0, 150.0), dt=0.02, x0=x0, controller=Hold(np.zeros(4)))
     assert res.state[-1, 5] == pytest.approx(-quad.mass * quad.gravity / 0.1, rel=1e-4)
 
@@ -194,7 +196,7 @@ def test_quadratic_drag_terminal_velocity():
     quad = make_quad(drag_lin=0.0, drag_quad=0.05)
     x0 = quad.initial_state()
     x0[2] = 1e5
-    x0[12:16] = 0.0
+    x0[13:17] = 0.0
     res = simulate(quad, (0.0, 80.0), dt=0.02, x0=x0, controller=Hold(np.zeros(4)))
     expected = -math.sqrt(quad.mass * quad.gravity / 0.05)
     assert res.state[-1, 5] == pytest.approx(expected, rel=1e-3)
@@ -209,11 +211,11 @@ def test_pure_torques_give_expected_angular_accelerations():
         tau[axis] = 0.02
         thrusts = mixer.thrusts(p.weight, tau)
         x0 = quad.hover_state((0, 0, 50))
-        x0[12:16] = thrusts  # rotors already at the commanded values
+        x0[13:17] = thrusts  # rotors already at the commanded values
         res = simulate(quad, (0.0, 0.05), dt=0.001, x0=x0, controller=Hold(thrusts))
-        rate = res.state[-1, 9 + axis]
+        rate = res.state[-1, 10 + axis]
         assert rate == pytest.approx(tau[axis] / inertia * 0.05, rel=1e-6)
-        others = [res.state[-1, 9 + i] for i in range(3) if i != axis]
+        others = [res.state[-1, 10 + i] for i in range(3) if i != axis]
         assert np.allclose(others, 0.0, atol=1e-12)
 
 
@@ -223,15 +225,15 @@ def test_motor_lag_first_order_response():
     cmd = np.full(4, 2 * h)
     res = simulate(quad, (0.0, quad.motor_tau), dt=0.0005, controller=Hold(cmd))
     expected = h + (2 * h - h) * (1 - math.exp(-1))
-    assert res.state[-1, 12] == pytest.approx(expected, rel=1e-6)
+    assert res.state[-1, 13] == pytest.approx(expected, rel=1e-6)
 
 
 def test_commands_are_clipped_to_thrust_limits():
     quad = make_quad()
     res = simulate(quad, (0.0, 1.0), dt=0.005, controller=Hold(np.full(4, 1e6)))
-    assert res.state[:, 12:16].max() <= quad.max_thrust + 1e-9
+    assert res.state[:, 13:17].max() <= quad.max_thrust + 1e-9
     res = simulate(quad, (0.0, 1.0), dt=0.005, controller=Hold(np.full(4, -5.0)))
-    assert res.state[:, 12:16].min() >= -1e-9
+    assert res.state[:, 13:17].min() >= -1e-9
 
 
 def test_wrong_input_size_raises():
@@ -256,7 +258,7 @@ def test_dead_motor_rolls_and_pitches_the_right_way():
     res = simulate(
         quad, (0.0, 0.1), dt=0.005, controller=Hold(np.full(4, quad.hover_thrust))
     )
-    p_rate, q_rate = res.state[-1, 9], res.state[-1, 10]
+    p_rate, q_rate = res.state[-1, 10], res.state[-1, 11]
     assert p_rate > 0 and q_rate > 0  # front-right drops: bank right, nose down
 
 
@@ -268,15 +270,17 @@ def test_fault_injector_degrades_one_rotor():
     hold = Hold(np.full(4, quad.hover_thrust))
     healthy = simulate(quad, (0.0, 1.0), dt=0.005, controller=hold)
     faulty = simulate(injector, (0.0, 1.0), dt=0.005, controller=hold)
-    assert abs(healthy.state[-1, 8]) < 1e-9
-    assert abs(faulty.state[-1, 8]) > 1e-3  # yaw drifts without compensation
+    assert abs(Quadrotor.euler(healthy.state[-1])[2]) < 1e-9
+    assert abs(Quadrotor.euler(faulty.state[-1])[2]) > 1e-3  # yaw drifts without compensation
     assert quad.motor_eff_2 == 1.0  # nominal restored
 
 
 def test_ground_contact_keeps_a_grounded_vehicle_still():
     quad = Quadrotor()  # on the ground, rotors off
     res = simulate(quad, (0.0, 1.0), dt=0.01, controller=Hold(np.zeros(4)))
-    assert np.allclose(res.state[:, 2:12], 0.0, atol=1e-12)
+    assert np.allclose(res.state[:, 2:6], 0.0, atol=1e-12)
+    assert np.allclose(res.state[:, 10:13], 0.0, atol=1e-12)
+    assert np.allclose(res.state[:, 6:10], [1, 0, 0, 0], atol=1e-12)
 
 
 def test_ground_holds_attitude_until_liftoff_then_climbs():
@@ -289,14 +293,14 @@ def test_ground_holds_attitude_until_liftoff_then_climbs():
     grounded = np.flatnonzero(res.state[:, 2] <= 1e-9)
     assert grounded.size > 3
     # (the final grounded sample is the liftoff step itself, which may tilt slightly)
-    assert np.allclose(res.state[grounded[:-1]][:, 6:8], 0.0)
+    assert np.allclose(res.state[grounded[:-1]][:, 7:9], 0.0)  # no roll or pitch (yaw may creep)
 
 
 def test_never_goes_below_ground():
     quad = make_quad()
     x0 = quad.initial_state()
     x0[2] = 1.0
-    x0[12:16] = 0.0
+    x0[13:17] = 0.0
     res = simulate(quad, (0.0, 3.0), dt=0.005, x0=x0, controller=Hold(np.zeros(4)))
     assert res.state[:, 2].min() >= 0.0
     assert res.state[-1, 2] == 0.0

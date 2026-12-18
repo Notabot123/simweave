@@ -178,7 +178,8 @@ def test_controller_pushes_towards_the_reference_and_respects_tilt_limit():
     ref = Hold((50.0, 0, 3), duration=10.0)  # far away: demands max tilt
     ctrl = CascadedController(ref, quad.params)
     res = simulate(quad, (0.0, 6.0), dt=0.004, controller=ctrl, control_dt=0.008)
-    tilt = np.arccos(np.cos(res.state[:, 6]) * np.cos(res.state[:, 7]))
+    qx, qy = res.state[:, 7], res.state[:, 8]
+    tilt = np.arccos(1.0 - 2.0 * (qx * qx + qy * qy))
     assert tilt.max() <= ctrl.gains.max_tilt + math.radians(6.0)
     assert res.state[-1, 0] > 5.0 and res.state[-1, 3] > 0.5
 

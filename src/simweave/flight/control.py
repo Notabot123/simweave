@@ -24,10 +24,21 @@ from typing import Callable
 import numpy as np
 
 from simweave.continuous.control.pid import PIDController
-from simweave.flight.frames import rotation_matrix
+from simweave.flight.frames import quat_to_rotation
 from simweave.flight.mixer import Mixer
 from simweave.flight.params import QuadrotorParams
 from simweave.flight.trajectory import RefPoint
+
+
+def _cross(a, b) -> np.ndarray:
+    """3-vector cross product; ``np.cross`` is ~10x slower on single vectors."""
+    return np.array(
+        (
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        )
+    )
 
 
 @dataclass
@@ -116,7 +127,7 @@ class CascadedController:
         ref = self.reference(t)
         pos = state[0:3]
         vel = state[3:6]
-        omega = state[9:12]
+        omega = state[10:13]
 
         # --- disarm on the ground ------------------------------------
         if ref.pos[2] <= self.disarm_height and pos[2] <= self.disarm_height + 0.03:
@@ -154,11 +165,11 @@ class CascadedController:
 
         # --- desired attitude from thrust direction and heading ------
         x_c = np.array([math.cos(ref.yaw), math.sin(ref.yaw), 0.0])
-        y_d = np.cross(z_d, x_c)
+        y_d = _cross(z_d, x_c)
         y_d /= np.linalg.norm(y_d)
-        x_d = np.cross(y_d, z_d)
+        x_d = _cross(y_d, z_d)
         R_d = np.column_stack([x_d, y_d, z_d])
-        R = rotation_matrix(state[6], state[7], state[8])
+        R = quat_to_rotation(state[6:10])
 
         collective = max(float(force @ R[:, 2]), 0.0)
 
@@ -176,6 +187,6 @@ class CascadedController:
             pid.setpoint = float(omega_cmd[i])
             alpha[i] = pid(float(omega[i]), dt)
         inertia_omega = self._inertia * omega
-        torque = self._inertia * alpha + np.cross(omega, inertia_omega)
+        torque = self._inertia * alpha + _cross(omega, inertia_omega)
 
         return self.mixer.allocate(collective, torque)
