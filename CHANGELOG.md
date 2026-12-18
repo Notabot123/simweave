@@ -4,6 +4,17 @@
 
 ### Added
 
+- `linearize(system, x0, u0)` and `trim(system, x_guess, u_guess, ...)` for any
+  `DynamicSystem` (`simweave.continuous.analysis`, also top-level and in `simweave.flight`).
+  `linearize` gives `A`, `B` by central differences with eigenvalues, `is_stable()` and
+  per-mode frequency, damping and time constant; `trim` is a numpy-only damped
+  Gauss-Newton solver with `residual=`, `free_x=`, `free_u=` and `constraints=`, raising
+  `TrimError` when it does not converge.
+- Optional `retract` / `local` / `tangent` hooks let a system with a quaternion attitude be
+  linearised in minimal coordinates. `RigidBody6DOF` provides them, plus `minimal_labels()`
+  and a default `trim_mask`.
+- `Quadrotor.trim_hover()`.
+
 - `simweave.flight.RigidBody6DOF`: a quaternion 6-DOF rigid body (state `x y z vx vy vz
   qw qx qy qz p q r` plus any actuator states) with a full 3x3 inertia tensor, pluggable
   `ForceModel` objects (body- or world-frame force plus a body moment), an `Environment`

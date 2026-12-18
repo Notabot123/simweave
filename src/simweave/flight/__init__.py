@@ -5,6 +5,7 @@ forward / y left / z up, ZYX Euler angles) are described in
 :mod:`simweave.flight.frames`.
 """
 
+from simweave.continuous.analysis import Linearization, Mode, TrimError, TrimResult, linearize, trim
 from simweave.flight.control import CascadedController, ControllerGains
 from simweave.flight.forces import LinearDrag, RotorForces
 from simweave.flight.frames import (
@@ -32,6 +33,12 @@ from simweave.flight.trajectory import Figure8, Hold, Mission, Quintic, RefPoint
 from simweave.flight.wind import ConstantWind, GustWind, TurbulentWind, Wind
 
 __all__ = [
+    "linearize",
+    "trim",
+    "Linearization",
+    "Mode",
+    "TrimResult",
+    "TrimError",
     "RigidBody6DOF",
     "ForceModel",
     "Environment",

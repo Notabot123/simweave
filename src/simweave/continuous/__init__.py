@@ -8,6 +8,14 @@ from simweave.continuous.solver import (
     simulate,
     ContinuousProcess,
 )
+from simweave.continuous.analysis import (
+    Linearization,
+    Mode,
+    TrimError,
+    TrimResult,
+    linearize,
+    trim,
+)
 from simweave.continuous.control import (
     PIDController,
     SkyhookDamper,
@@ -34,6 +42,12 @@ __all__ = [
     "SimulationResult",
     "simulate",
     "ContinuousProcess",
+    "linearize",
+    "trim",
+    "Linearization",
+    "Mode",
+    "TrimResult",
+    "TrimError",
     "PIDController",
     "SkyhookDamper",
     "GroundhookDamper",

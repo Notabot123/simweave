@@ -278,7 +278,7 @@ class RigidBody6DOF(DynamicSystem):
         return quat_to_rotation(state[QUAT])
 
     # ------------------------------------------------------------------
-    # manifold hooks (used by linearize() in a later release)
+    # manifold hooks (used by linearize() and trim())
     # ------------------------------------------------------------------
     def retract(self, state: np.ndarray, dx: np.ndarray) -> np.ndarray:
         """Apply a minimal-coordinate perturbation ``dx`` (one element fewer
@@ -302,3 +302,43 @@ class RigidBody6DOF(DynamicSystem):
         out[6:9] = quat_to_rotvec(dq)
         out[9:] = other[10:] - state[10:]
         return out
+
+    def tangent(self, ref: np.ndarray, state: np.ndarray, xdot: np.ndarray) -> np.ndarray:
+        """Rate of change of :meth:`local` ``(ref, .)`` at ``state`` along the
+        ambient derivative ``xdot``, in minimal coordinates.
+
+        Position, velocity, body rates and actuator states pass through. The
+        attitude coordinate is the rotation vector ``delta`` of ``state``
+        relative to ``ref`` (``q = q_ref (x) exp(delta)``), whose rate is
+        ``Jr^-1(delta) @ omega`` with ``omega`` the body rate carried by
+        ``xdot``. At ``state == ref`` that is just ``omega``.
+        """
+        q = state[QUAT]
+        n2 = float(q @ q)
+        conj = q * np.array([1.0, -1.0, -1.0, -1.0])
+        omega = 2.0 * quat_multiply(conj, xdot[QUAT])[1:] / n2
+        delta = self.local(ref, state)[6:9]
+        theta = float(np.linalg.norm(delta))
+        if theta < 1e-6:
+            c = 1.0 / 12.0
+        else:
+            c = 1.0 / theta**2 - (1.0 + math.cos(theta)) / (2.0 * theta * math.sin(theta))
+        cross = np.cross(delta, omega)
+        delta_dot = omega + 0.5 * cross + c * np.cross(delta, cross)
+        out = np.empty(state.size - 1)
+        out[0:6] = xdot[0:6]
+        out[6:9] = delta_dot
+        out[9:] = xdot[10:]
+        return out
+
+    def minimal_labels(self) -> tuple[str, ...]:
+        """Names of the minimal coordinates (the attitude is a rotation vector)."""
+        labels = self.state_labels()
+        return labels[:6] + ("rot_x", "rot_y", "rot_z") + labels[10:]
+
+    @property
+    def trim_mask(self) -> np.ndarray:
+        """Minimal-coordinate derivatives that :func:`~simweave.continuous.trim`
+        drives to zero by default: everything except the position rates (a
+        vehicle at trim is still moving through space)."""
+        return np.arange(3, self._x0.size - 1)

@@ -60,6 +60,22 @@ compensate until it reaches its thrust limit, which for the default vehicle is
 a loss of about 58% (`1 - hover_thrust / max_thrust`). Past that, the vehicle
 can no longer hold altitude and attitude together.
 
+## Trim and linearisation
+
+```python
+from simweave.flight import Quadrotor, linearize
+
+quad = Quadrotor()
+hover = quad.trim_hover(position=(0, 0, 10))   # rotor thrusts that balance weight and torque
+lin = linearize(quad, hover.x, hover.u)         # 16 x 16 A, 16 x 4 B in minimal coordinates
+lin.A[3, 7]                                     # = g: nose-down pitch accelerates forward
+```
+
+`trim_hover` accounts for the current mass, inertia and rotor effectiveness, so a
+degraded rotor shows how much harder the others must work. The attitude is
+three rotation-vector coordinates here (no quaternion-norm state), so the model has
+the textbook 16 modes: four rotor lags, three drag poles and nine integrators.
+
 ## Conventions
 
 - World frame is **Z up**; body frame is x forward, y left, z up.
